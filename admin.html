@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Portal | Student Session</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5fb;color:#202b40;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:1120px;margin:34px auto;padding:0 16px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.brand{font-size:22px;font-weight:800}.muted{color:#718096}.panel{background:#fff;border:1px solid #e4e8f1;border-radius:18px;padding:22px;box-shadow:0 8px 30px #1725540a}.auth{max-width:460px;margin:70px auto}.field{margin:14px 0}label{display:block;font-weight:650;margin-bottom:7px}input{width:100%;padding:13px 14px;border:1px solid #d7dce7;border-radius:11px;font:inherit}button{border:0;border-radius:11px;padding:12px 17px;background:#344f9e;color:white;font-weight:700;font:inherit;cursor:pointer}button.secondary{background:#edf1fb;color:#344f9e}button:disabled{opacity:.55;cursor:not-allowed}.msg{padding:12px;border-radius:10px;background:#f3f6ff;margin-top:12px;display:none}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.stat{background:#f7f8fc;border-radius:12px;padding:14px}.num{font-size:25px;font-weight:800}.tools{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.tools input{max-width:360px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:820px}th,td{text-align:left;padding:12px;border-bottom:1px solid #edf0f5;vertical-align:top}th{font-size:12px;text-transform:uppercase;color:#65728a;letter-spacing:.04em}td small{display:block;color:#718096}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf1fb;font-size:12px;font-weight:700}.proof a{display:inline-block;margin:2px 8px 2px 0;color:#294d9b}.empty{text-align:center;padding:30px;color:#718096}@media(max-width:650px){.stats{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.panel{padding:16px}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><div><div class="brand">Student Session · Admin Portal</div><div class="muted">Private registration dashboard</div></div><button class="secondary" id="logout" hidden>Sign out</button></div>
+<section class="panel auth" id="login">
+<h2>Admin sign in</h2><p class="muted">Enter your authorised admin email. We’ll send you a secure sign-in link.</p>
+<div class="field"><label for="email">Admin email</label><input id="email" type="email" autocomplete="email" placeholder="Enter admin email"></div>
+<button id="send">Send sign-in link</button><div class="msg" id="loginmsg"></div>
+</section>
+<section id="dashboard" hidden>
+<div class="panel"><h2 style="margin:0">Registrations</h2><div class="muted" id="signedin"></div>
+<div class="stats"><div class="stat"><div class="muted">Total registrations</div><div class="num" id="total">0</div></div><div class="stat"><div class="muted">AWS registered</div><div class="num" id="aws">0</div></div><div class="stat"><div class="muted">Side Quest registered</div><div class="num" id="sq">0</div></div></div>
+<div class="tools"><input id="search" placeholder="Search name, college, email or WhatsApp"><button id="refresh">Refresh</button><button class="secondary" id="csv">Export CSV</button></div>
+<div class="tablewrap"><table><thead><tr><th>Student</th><th>Contact</th><th>AWS</th><th>Side Quest</th><th>Proofs</th><th>Submitted</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">Loading registrations…</td></tr></tbody></table></div>
+</div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const URL="https://ttgtkroyosonfujdvaex.supabase.co",KEY="sb_publishable_mM0b3EMxKtnlWD8XhLjamg_F9ckxGnC",ADMIN="dandiasahil@gmail.com";
+const db=window.supabase.createClient(URL,KEY);
+const $=id=>document.getElementById(id);let records=[];
+function note(el,msg){el.textContent=msg;el.style.display='block'}
+async function check(){
+ const {data:{session}}=await db.auth.getSession();
+ if(!session){$('login').hidden=false;$('dashboard').hidden=true;$('logout').hidden=true;return}
+ if((session.user.email||'').toLowerCase()!==ADMIN){await db.auth.signOut();$('login').hidden=false;note($('loginmsg'),'This email is not authorised for the admin portal.');return}
+ $('login').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;$('signedin').textContent='Signed in as '+session.user.email;
+ await load();
+}
+$('send').onclick=async()=>{const email=$('email').value.trim().toLowerCase();if(email!==ADMIN){note($('loginmsg'),'This email is not authorised.');return}
+ $('send').disabled=true;const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
+ $('send').disabled=false;note($('loginmsg'),error?error.message:'Sign-in link sent. Open the email on this device to access the admin portal.')};
+$('logout').onclick=async()=>{await db.auth.signOut();location.reload()};
+async function load(){
+ $('rows').innerHTML='<tr><td colspan="6" class="empty">Loading registrations…</td></tr>';
+ const {data,error}=await db.from('student_registrations').select('*').order('created_at',{ascending:false});
+ if(error){$('rows').innerHTML='<tr><td colspan="6" class="empty">'+escapeHtml(error.message)+'</td></tr>';return}
+ records=data||[];$('total').textContent=records.length;$('aws').textContent=records.filter(x=>x.aws_registered==='Yes').length;$('sq').textContent=records.filter(x=>x.sidequest_registered==='Yes').length;render();
+}
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function proof(path,label){if(!path)return '—';const {data,error}=await db.storage.from('registration-proofs').createSignedUrl(path,3600);return error?'Unavailable':'<a target="_blank" rel="noreferrer" href="'+escapeHtml(data.signedUrl)+'">'+label+'</a>'}
+async function render(){
+ const q=$('search').value.toLowerCase();const filtered=records.filter(r=>[r.full_name,r.college,r.email,r.whatsapp].some(v=>String(v||'').toLowerCase().includes(q)));
+ if(!filtered.length){$('rows').innerHTML='<tr><td colspan="6" class="empty">No registrations found.</td></tr>';return}
+ const html=await Promise.all(filtered.map(async r=>'<tr><td><b>'+escapeHtml(r.full_name)+'</b><small>'+escapeHtml(r.college)+'</small></td><td>'+escapeHtml(r.email)+'<small>'+escapeHtml(r.whatsapp)+'</small></td><td><span class="pill">'+escapeHtml(r.aws_registered)+'</span></td><td><span class="pill">'+escapeHtml(r.sidequest_registered)+'</span></td><td class="proof">'+await proof(r.aws_proof_path,'AWS proof')+' '+await proof(r.sidequest_proof_path,'Side Quest proof')+'</td><td>'+escapeHtml(new Date(r.created_at).toLocaleString())+'</td></tr>'));
+ $('rows').innerHTML=html.join('');
+}
+$('refresh').onclick=load;$('search').oninput=render;
+$('csv').onclick=()=>{const cols=['full_name','college','email','whatsapp','aws_registered','sidequest_registered','created_at'];const csv=[cols.join(','),...records.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='student-session-registrations.csv';a.click();URL.revokeObjectURL(a.href)};
+db.auth.onAuthStateChange(()=>{setTimeout(check,0)});check();
+</script></body></html>
