@@ -25,7 +25,7 @@
 <div class="field"><label>Have you registered for / participated in Google Side Quest IRL? <span class="req">*</span></label><div class="choice"><label><input type="radio" name="sidequest_registered" value="Yes" required> Yes</label><label><input type="radio" name="sidequest_registered" value="No"> No</label></div></div><div class="register-link" id="sidequest-register-link">You selected <b>No</b>. Register for Google Side Quest IRL first, then return to this form, select <b>Yes</b> and upload your confirmation screenshot.<br><a href="https://www.getquesting.com/" target="_blank" rel="noreferrer">Register for Google Side Quest IRL ↗</a></div>
 <div class="field upload" id="sidequest-proof"><label>Google Side Quest registration screenshot <span class="req">*</span></label><input type="file" name="sidequest_proof" accept="image/*,.pdf"><div class="hint">Required after selecting Yes. Upload screenshot/PDF (max 5 MB).</div></div>
 <label class="check"><input type="checkbox" name="consent" required><span>I agree to receive session-related updates and joining details through WhatsApp or email. <span class="req">*</span></span></label>
-<div class="progress-note" id="progress-note">To enable submission: select Yes for both events and upload both registration screenshots.</div><button class="submit" id="submit" type="submit" disabled>Upload both screenshots to continue</button><div class="status" id="status" role="status"></div>
+<div class="progress-note" id="progress-note">To enable submission: select Yes for both events and upload both registration screenshots.</div><button class="submit" id="submit" type="submit">Submit session registration →</button><div class="status" id="status" role="status"></div>
 </form></section></section><div class="footer">Organised by Sahil Kumar · Your details will be used only for session coordination.</div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -45,9 +45,9 @@ function refreshGate(){
  document.getElementById('sidequest-register-link').classList.toggle('show',sq==='No');
  awsProof.required=aws==='Yes';sidequestProof.required=sq==='Yes';
  const ready=aws==='Yes'&&sq==='Yes';
- submit.disabled=!ready;
- submit.textContent=ready?'Continue – submit registration →':'Select Yes for both events to continue';
- document.getElementById('progress-note').textContent=ready?'Attach both screenshots, then tap Continue – submit registration.':'Select Yes for both events to continue.';
+ submit.disabled=false;
+ submit.textContent='Submit session registration →';
+ document.getElementById('progress-note').textContent=ready?'Both opportunities marked Yes. Attach both screenshots before submitting.':'Select Yes for both opportunities and attach both screenshots.';
 }
 document.querySelectorAll('input[name="aws_registered"],input[name="sidequest_registered"]').forEach(el=>{el.addEventListener('change',refreshGate);el.addEventListener('click',refreshGate)});
 awsProof.addEventListener('change',refreshGate);sidequestProof.addEventListener('change',refreshGate);
