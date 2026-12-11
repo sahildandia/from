@@ -28,31 +28,58 @@
 <div class="progress-note" id="progress-note">Upload a screenshot for each event marked Yes. If you selected No, use the registration link shown. You can still submit the form.</div><button class="submit" id="submit" type="submit">Submit session registration →</button><div class="status" id="status" role="status"></div>
 </form></section></section><div class="footer">Organised by Sahil Kumar · Your details will be used only for session coordination.</div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const SUPABASE_URL = "https://ttgtkroyosonfujdvaex.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_mM0b3EMxKtnlWD8XhLjamg_F9ckxGnC";
-const form=document.getElementById('registration'),statusBox=document.getElementById('status'),submit=document.getElementById('submit');
-const clientReady=SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_')&&!SUPABASE_ANON_KEY.includes('YOUR_');
-const supabase=clientReady&&window.supabase?.createClient?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+const SUPABASE_URL="https://ttgtkroyosonfujdvaex.supabase.co";
+const SUPABASE_KEY="sb_publishable_mM0b3EMxKtnlWD8XhLjamg_F9ckxGnC";
+const form=document.getElementById("registration"),statusBox=document.getElementById("status"),submit=document.getElementById("submit");
 const awsProof=document.querySelector('input[name="aws_proof"]'),sidequestProof=document.querySelector('input[name="sidequest_proof"]');
-function selected(name){return form.querySelector('input[name="'+name+'"]:checked')?.value||''}
+form.noValidate=true;
+function selected(name){return form.querySelector('input[name="'+name+'"]:checked')?.value||""}
+function show(message,type){statusBox.textContent=message;statusBox.className="status show "+type;statusBox.scrollIntoView({behavior:"smooth",block:"nearest"})}
 function refreshGate(){
- const aws=selected('aws_registered'),sq=selected('sidequest_registered');
- const awsBox=document.getElementById('aws-proof'),sqBox=document.getElementById('sidequest-proof');
- awsBox.classList.toggle('show',aws==='Yes');sqBox.classList.toggle('show',sq==='Yes');
- document.getElementById('aws-register-link').classList.toggle('show',aws==='No');
- document.getElementById('sidequest-register-link').classList.toggle('show',sq==='No');
- awsProof.required=aws==='Yes';sidequestProof.required=sq==='Yes';
- const ready=aws==='Yes'&&sq==='Yes';
- submit.disabled=false;
- submit.textContent='Submit session registration →';
- document.getElementById('progress-note').textContent='If you selected Yes, upload that event’s screenshot. If you selected No, use the registration link shown. You can submit either way.';
+ const aws=selected("aws_registered"),sq=selected("sidequest_registered");
+ document.getElementById("aws-proof").classList.toggle("show",aws==="Yes");
+ document.getElementById("sidequest-proof").classList.toggle("show",sq==="Yes");
+ document.getElementById("aws-register-link").classList.toggle("show",aws==="No");
+ document.getElementById("sidequest-register-link").classList.toggle("show",sq==="No");
+ awsProof.required=aws==="Yes";sidequestProof.required=sq==="Yes";
+ submit.disabled=false;submit.textContent="Submit session registration →";
 }
-document.querySelectorAll('input[name="aws_registered"],input[name="sidequest_registered"]').forEach(el=>{el.addEventListener('change',refreshGate);el.addEventListener('click',refreshGate)});
-awsProof.addEventListener('change',refreshGate);sidequestProof.addEventListener('change',refreshGate);
+document.querySelectorAll('input[name="aws_registered"],input[name="sidequest_registered"]').forEach(el=>el.addEventListener("change",refreshGate));
 refreshGate();
-function show(message,type){statusBox.textContent=message;statusBox.className='status show '+type}
-async function uploadProof(file,folder){if(!file||!file.name)return null;if(file.size>5*1024*1024)throw new Error('Each proof file must be 5 MB or smaller.');const ext=(file.name.split('.').pop()||'file').replace(/[^a-zA-Z0-9]/g,'');const path=folder+'/'+crypto.randomUUID()+'.'+ext;const {error}=await supabase.storage.from('registration-proofs').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});if(error)throw error;return path}
-form.addEventListener('submit',async e=>{e.preventDefault();if(!supabase){show('Database connection is not configured. Please contact the organiser.','error');return}const awsStatus=selected('aws_registered'),sqStatus=selected('sidequest_registered');if(awsStatus==='Yes'&&!awsProof.files.length){show('Please upload your AWS registration screenshot, or select No if you have not registered yet.','error');return}if(sqStatus==='Yes'&&!sidequestProof.files.length){show('Please upload your Google Side Quest screenshot, or select No if you have not registered yet.','error');return}submit.disabled=true;submit.textContent='Submitting…';try{const d=new FormData(form);const awsFile=d.get('aws_proof'),sqFile=d.get('sidequest_proof');const awsPath=await uploadProof(awsFile,'aws');const sqPath=await uploadProof(sqFile,'sidequest');const payload={full_name:d.get('full_name').trim(),college:d.get('college').trim(),email:d.get('email').trim().toLowerCase(),whatsapp:d.get('whatsapp').trim(),aws_registered:d.get('aws_registered'),aws_proof_path:awsPath,sidequest_registered:d.get('sidequest_registered'),sidequest_proof_path:sqPath,consent:true};const {error}=await supabase.from('student_registrations').insert(payload);if(error)throw error;form.reset();refreshGate();show('Registration successful! Your details have been saved. You are registered for the session.','ok')}catch(err){show(err.message||'Something went wrong. Please try again.','error')}finally{refreshGate()}});
+async function uploadProof(file,folder){
+ if(!file||!file.name)return null;
+ if(file.size>5*1024*1024)throw new Error("Each screenshot must be 5 MB or smaller.");
+ const ext=(file.name.split(".").pop()||"file").replace(/[^a-zA-Z0-9]/g,"")||"file";
+ const path=folder+"/"+crypto.randomUUID()+"."+ext;
+ const response=await fetch(SUPABASE_URL+"/storage/v1/object/registration-proofs/"+path,{
+  method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type":file.type||"application/octet-stream","x-upsert":"false"},body:file
+ });
+ if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.message||body.error||"Screenshot upload failed ("+response.status+").")}
+ return path;
+}
+form.addEventListener("submit",async function(e){
+ e.preventDefault();e.stopPropagation();
+ if(submit.disabled)return;
+ const d=new FormData(form);
+ const required=["full_name","college","email","whatsapp"];
+ for(const name of required){const input=form.elements.namedItem(name);if(!String(d.get(name)||"").trim()){input.focus();show("Please fill in "+name.replace("_"," ")+".","error");return}}
+ const email=String(d.get("email")).trim();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){form.elements.namedItem("email").focus();show("Please enter a valid email address.","error");return}
+ const awsStatus=selected("aws_registered"),sqStatus=selected("sidequest_registered");
+ if(!awsStatus||!sqStatus){show("Please select Yes or No for both opportunities.","error");return}
+ if(awsStatus==="Yes"&&!awsProof.files.length){show("Please upload your AWS registration screenshot, or select No.","error");return}
+ if(sqStatus==="Yes"&&!sidequestProof.files.length){show("Please upload your Google Side Quest screenshot, or select No.","error");return}
+ if(!d.get("consent")){show("Please tick the consent checkbox to continue.","error");return}
+ submit.disabled=true;submit.textContent="Submitting…";show("Saving your registration. Please wait…","ok");
+ try{
+  const awsPath=await uploadProof(awsProof.files[0],"aws");
+  const sqPath=await uploadProof(sidequestProof.files[0],"sidequest");
+  const payload={full_name:String(d.get("full_name")).trim(),college:String(d.get("college")).trim(),email:email.toLowerCase(),whatsapp:String(d.get("whatsapp")).trim(),aws_registered:awsStatus,aws_proof_path:awsPath,sidequest_registered:sqStatus,sidequest_proof_path:sqPath,consent:true};
+  const response=await fetch(SUPABASE_URL+"/rest/v1/student_registrations",{method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(payload)});
+  if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.message||body.details||body.hint||"Database rejected the registration ("+response.status+").")}
+  form.reset();refreshGate();show("Registration successful! Your details have been saved. You are registered for the session.","ok");
+ }catch(err){show("Registration not saved: "+(err.message||"Please try again."),"error");}
+ finally{submit.disabled=false;submit.textContent="Submit session registration →";}
+});
 </script></body></html>
