@@ -34,7 +34,7 @@ const SUPABASE_URL = "https://ttgtkroyosonfujdvaex.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_mM0b3EMxKtnlWD8XhLjamg_F9ckxGnC";
 const form=document.getElementById('registration'),statusBox=document.getElementById('status'),submit=document.getElementById('submit');
 const clientReady=SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_')&&!SUPABASE_ANON_KEY.includes('YOUR_');
-const supabase=clientReady?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+const supabase=clientReady&&window.supabase?.createClient?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const awsProof=document.querySelector('input[name="aws_proof"]'),sidequestProof=document.querySelector('input[name="sidequest_proof"]');
 function selected(name){return form.querySelector('input[name="'+name+'"]:checked')?.value||''}
 function refreshGate(){
