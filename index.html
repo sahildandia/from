@@ -100,8 +100,12 @@ form.addEventListener("submit",async function(e){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){form.elements.namedItem("email").focus();show("Please enter a valid email address.","error");return}
  const awsStatus=selected("aws_registered"),sqStatus=selected("sidequest_registered");
  if(!awsStatus||!sqStatus){show("Please select Yes or No for both opportunities.","error");return}
- if(awsStatus==="Yes"&&!awsProof.files.length){show("Please upload your AWS registration screenshot, or select No.","error");return}
- if(sqStatus==="Yes"&&!sidequestProof.files.length){show("Please upload your Google Side Quest screenshot, or select No.","error");return}
+ if(awsStatus!=="Yes"||sqStatus!=="Yes"){
+  show("To submit this session registration, you must first register for both AWS Student AI Bootcamp and Google Gemini Side Quest IRL. Select Yes after registering and upload both proof screenshots.","error");
+  return;
+ }
+ if(!awsProof.files.length){show("Please upload your AWS registration screenshot to continue.","error");return}
+ if(!sidequestProof.files.length){show("Please upload your Google Side Quest registration screenshot to continue.","error");return}
  if(!d.get("consent")){show("Please tick the consent checkbox to continue.","error");return}
  submit.disabled=true;submit.textContent="Submitting…";show("Saving your registration. Please wait…","ok");
  try{
